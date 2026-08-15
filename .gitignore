@@ -18,14 +18,16 @@ fast_ingest22.log
 
 # Private pipeline / ingest scripts (operational, not portfolio)
 data_pipeline.py
-ingest*.py
+*ingest*.py
 fast_ingest*.py
 fix_*.py
 phase_*.py
 rebuild_*.py
 repair_*.py
+fill_*.py
 migrate_*.py
 audit_tradestore.py
+audit_checkpoint.py
 add_new_broker_data.py
 download_nse_bhavcopy.py
 verify_*.py
@@ -37,6 +39,21 @@ run_watchdog_hidden.vbs
 tradestore_dashboard.py
 market_db.py
 backtest_example.py
+coverage_report.py
+dbg*.py
+diag_*.py
+find_*.py
+peek_*.py
+recover_*.py
+recheck_*.py
+inspect_*.py
+investigate_*.py
+scan_all_data.py
+full_audit.py
+nifty_predictor.py
+nifty_strategy_v2.py
+*_ckpt.json
+*_checkpoint.json
 
 # Private session notes and career docs
 SESSION_CONTEXT.md
@@ -61,6 +78,24 @@ PaperTrade/
 App/
 Brokers/
 nse/
+
+# Legacy personal trading-bot experiments — contain real broker credentials
+# (Fyers secret_key/PIN/TOTP, Zerodha api_secret/access_token, SMTP passwords)
+Algo/
+AlgoTrading/
+PythonTraderCode/
+Practice/
+
+# ── Trading-app secrets (NEVER commit) ──
+config_secret.py
+**/config_secret.py
+*_credentials.py
+**/*_credentials.py
+secrets.py
+**/tokens/
+access_token.txt
+**/access_token.txt
+runtime/
 
 # Instruments / config
 instruments.csv

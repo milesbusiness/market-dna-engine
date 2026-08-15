@@ -1,0 +1,15 @@
+pandas
+numpy
+pyarrow
+duckdb
+polars
+scikit-learn
+xgboost
+fastapi
+uvicorn
+fyers-apiv3
+dhanhq
+websocket-client
+python-dateutil
+pytz
+requests

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Intelligence</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root{--bg:#f6f7f9;--card:#fff;--ink:#1a1d24;--mut:#6b7280;--line:#e5e7eb;
+        --grn:#15803d;--grnbg:#dcfce7;--red:#b91c1c;--redbg:#fee2e2;
+        --amb:#b45309;--ambbg:#fef3c7;--blu:#1d4ed8;--blubg:#dbeafe;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,Segoe UI,Roboto,sans-serif}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 22px;
+         display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-size:18px;font-weight:600}
+  header h1 span{color:var(--blu)}
+  select,button{font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  button{background:var(--blu);color:#fff;border:none;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)} button:disabled{opacity:.5;cursor:wait}
+  main{max-width:1100px;margin:0 auto;padding:20px;display:grid;gap:16px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .grid6{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  @media(max-width:820px){.grid2{grid-template-columns:1fr}.grid6{grid-template-columns:repeat(3,1fr)}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin-bottom:12px;font-weight:600}
+  .action{padding:20px;border-radius:12px}
+  .action .lab{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  .action .big{font-size:24px;font-weight:700;margin:6px 0 4px}
+  .action .sub{font-size:14px;opacity:.85}
+  .a-buy{background:var(--grnbg);color:var(--grn)} .a-sell{background:var(--redbg);color:var(--red)}
+  .a-wait{background:var(--ambbg);color:var(--amb)} .a-run{background:var(--blubg);color:var(--blu)}
+  .stat{background:#fafbfc;border:1px solid var(--line);border-radius:8px;padding:11px 13px}
+  .stat .k{font-size:12px;color:var(--mut)} .stat .v{font-size:19px;font-weight:600;margin-top:2px}
+  .lvl{display:flex;align-items:center;gap:10px;padding:5px 0}
+  .lvl .name{width:46px;font-size:13px;color:var(--mut)}
+  .lvl .bar{flex:1;height:7px;border-radius:4px}
+  .lvl .px{width:84px;text-align:right;font-weight:600;font-size:14px}
+  .gauge{display:flex;align-items:baseline;gap:8px}
+  .gauge .pct{font-size:34px;font-weight:700}
+  .gauge .of{font-size:13px;color:var(--mut)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line)}
+  th{color:var(--mut);font-weight:600} th:first-child,td:first-child{text-align:left}
+  .pill{padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .p-ok{background:var(--grnbg);color:var(--grn)} .p-drift{background:var(--ambbg);color:var(--amb)}
+  .p-bad{background:var(--redbg);color:var(--red)} .p-few{background:#eef;color:#667}
+  .muted{color:var(--mut);font-size:13px}
+  #err{color:var(--red);font-size:14px}
+  #load{color:var(--amb);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Market <span>Intelligence</span></h1>
+  <select id="sym">
+    <option>NIFTY</option><option>BANKNIFTY</option><option>FINNIFTY</option>
+  </select>
+  <button id="go">Get today's intelligence</button>
+  <span id="load" style="display:none">analysing… (first run trains the model, ~5s)</span>
+  <span id="err"></span>
+  <span class="muted" id="asof" style="margin-left:auto"></span>
+</header>
+
+<main>
+  <div class="card" id="actionWrap" style="display:none">
+    <div class="action" id="action">
+      <div class="lab" id="a-lab">recommended action</div>
+      <div class="big" id="a-big">—</div>
+      <div class="sub" id="a-sub"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Chance this gap fills today</h2>
+      <div class="grid2" style="gap:12px">
+        <div class="stat"><div class="k">From 10-yr history</div>
+          <div class="gauge"><span class="pct" id="g-hist">—</span><span class="of">of similar days</span></div></div>
+        <div class="stat"><div class="k">ML model (AUC <span id="g-auc">—</span>)</div>
+          <div class="gauge"><span class="pct" id="g-ml">—</span><span class="of">probability</span></div></div>
+      </div>
+      <p class="muted" id="g-note" style="margin-top:10px"></p>
+    </div>
+    <div class="card">
+      <h2>The setup</h2>
+      <div class="grid3">
+        <div class="stat"><div class="k">Gap</div><div class="v" id="s-gap">—</div></div>
+        <div class="stat"><div class="k">Regime</div><div class="v" id="s-reg">—</div></div>
+        <div class="stat"><div class="k">Volatility</div><div class="v" id="s-vol">—</div></div>
+        <div class="stat"><div class="k">Rel. volume</div><div class="v" id="s-rvol">—</div></div>
+        <div class="stat"><div class="k">RSI</div><div class="v" id="s-rsi">—</div></div>
+        <div class="stat"><div class="k">Divergence</div><div class="v" id="s-div">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Pivot levels (from yesterday)</h2>
+      <div id="levels"></div>
+    </div>
+    <div class="card">
+      <h2>Gap-fill rate by gap type (10-yr)</h2>
+      <div style="position:relative;height:230px"><canvas id="chart" role="img" aria-label="Gap fill rate by gap type"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Are these edges real? (walk-forward: trained on old years, tested on recent)</h2>
+    <div class="tbl-wrap"><table id="valtbl"><thead></thead><tbody></tbody></table></div>
+    <p class="muted" id="valnote" style="margin-top:10px"></p>
+  </div>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let chart=null;
+
+async function run(){
+  const sym=$('sym').value;
+  $('err').textContent=''; $('load').style.display='inline'; $('go').disabled=true;
+  try{
+    const [pred,val,tabs]=await Promise.all([
+      fetch('/predict?symbol='+sym).then(r=>r.json()),
+      fetch('/validate?symbol='+sym).then(r=>r.json()),
+      fetch('/tables?symbol='+sym).then(r=>r.json()),
+    ]);
+    if(pred.error) throw new Error(pred.error);
+    render(pred,val,tabs);
+  }catch(e){ $('err').textContent='Error: '+e.message; }
+  finally{ $('load').style.display='none'; $('go').disabled=false; }
+}
+
+function render(p,val,tabs){
+  $('asof').textContent=p.symbol+' · '+p.date;
+  $('actionWrap').style.display='block';
+
+  // action banner
+  const act=p.recommended_action||'';
+  let cls='a-wait', lab='WAIT';
+  if(act.includes('short')){cls='a-sell';lab='FADE — SHORT THE GAP';}
+  else if(act.includes('long')){cls='a-buy';lab='FADE — BUY THE GAP';}
+  else if(act.includes('RUN')){cls='a-run';lab='GAP LIKELY TO RUN';}
+  $('action').className='action '+cls;
+  $('a-lab').textContent='recommended action';
+  $('a-big').textContent=lab;
+  $('a-sub').textContent=act;
+
+  // gauges
+  const hist=p.prob_gap_fill_historical, ml=p.prob_gap_fill_ml;
+  $('g-hist').textContent=hist!=null?Math.round(hist*100)+'%':'—';
+  $('g-ml').textContent=ml!=null?Math.round(ml*100)+'%':'—';
+  $('g-auc').textContent=p.ml_test_auc??'—';
+  $('g-note').textContent = ml!=null
+    ? `History and the ML model ${Math.abs((hist||0)-(ml||0))<0.1?'agree':'differ'} on this setup. AUC ${p.ml_test_auc} means the model has ${p.ml_test_auc>=0.56?'genuine':'limited'} skill.`
+    : 'No significant gap today.';
+
+  // setup
+  const dir=p.gap_pct>0?'up':p.gap_pct<0?'down':'flat';
+  $('s-gap').textContent=`${dir} ${Math.abs(p.gap_pct)}%`;
+  $('s-reg').textContent=p.regime.replace('_',' ').toLowerCase()+` (ADX ${p.adx})`;
+  $('s-vol').textContent=p.vol_regime.replace('_',' ').toLowerCase();
+  $('s-rvol').textContent=(p.rel_volume??'—')+'x';
+  $('s-rsi').textContent=p.rsi??'—';
+  $('s-div').textContent=p.divergence||'none';
+
+  // pivot ladder
+  const now=p.open;
+  const rows=[['R2',p.r2,'#fca5a5'],['R1',p.r1,'#fca5a5'],['Pivot',p.pivot,'#cbd5e1'],
+              ['Now',now,'#1d4ed8'],['S1',p.s1,'#86efac'],['S2',p.s2,'#86efac']];
+  $('levels').innerHTML=rows.map(([n,v,c])=>{
+    const w = n==='Now'?'100%':'60%';
+    return `<div class="lvl"><span class="name">${n}</span>
+      <div class="bar" style="width:${w};background:${c}"></div>
+      <span class="px">${Number(v).toLocaleString('en-IN')}</span></div>`;
+  }).join('');
+
+  // gap-fill chart
+  const labels=tabs.map(t=>t.gap_bucket);
+  const data=tabs.map(t=>t.fill_pct);
+  const colors=tabs.map(t=>t.fill_pct>=55?'#15803d':t.fill_pct<=35?'#b91c1c':'#b45309');
+  if(chart) chart.destroy();
+  chart=new Chart($('chart'),{type:'bar',
+    data:{labels,datasets:[{data,backgroundColor:colors}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:c=>`${c.parsed.y}% filled (n=${tabs[c.dataIndex].size})`}}},
+      scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%'}}}}});
+
+  // validation table
+  const g=(val.gap||[]).filter(x=>x.verdict!=='TOO_FEW')
+        .sort((a,b)=>(a.verdict>b.verdict?1:-1));
+  $('valtbl').querySelector('thead').innerHTML=
+    '<tr><th>Gap type</th><th>Regime</th><th>Train %</th><th>Test %</th><th>Verdict</th></tr>';
+  $('valtbl').querySelector('tbody').innerHTML=g.map(x=>{
+    const pc={STABLE:'p-ok',DRIFTING:'p-drift',UNSTABLE:'p-bad'}[x.verdict]||'p-few';
+    return `<tr><td>${x.gap_bucket}</td><td>${x.regime}</td>
+      <td>${x.train_pct??'—'}</td><td>${x.test_pct??'—'}</td>
+      <td><span class="pill ${pc}">${x.verdict}</span></td></tr>`;
+  }).join('');
+  const stable=g.filter(x=>x.verdict==='STABLE').length;
+  $('valnote').textContent=`${stable} of ${g.length} edges held up out-of-sample. Pivot: open>P reaches R1 ${val.pivot?.['open>P reach R1']?.test_pct}% in test (${val.pivot?.['open>P reach R1']?.verdict}).`;
+}
+
+$('go').onclick=run;
+run();
+</script>
+</body>
+</html>

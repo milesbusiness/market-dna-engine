@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Analysis Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --border:#2a2f3a;
+    --text:#e6e9ef; --muted:#9aa3b2; --green:#26a69a; --red:#ef5350;
+    --blue:#4f8cff; --amber:#e0a93b; --accent:#7e7af6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:14px;padding:12px 18px;background:var(--panel);
+         border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+  header h1{font-size:16px;font-weight:600;margin-right:8px}
+  header h1 span{color:var(--accent)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  select,input,button{background:var(--panel2);color:var(--text);border:1px solid var(--border);
+         border-radius:6px;padding:7px 10px;font-size:13px;outline:none}
+  input[type=number]{width:64px}
+  button{cursor:pointer;background:var(--accent);border:none;font-weight:600}
+  button:hover{filter:brightness(1.1)}
+  button.sec{background:var(--panel2);border:1px solid var(--border);font-weight:500}
+  button:disabled{opacity:.5;cursor:wait}
+  #symwrap{position:relative}
+  #symlist{position:absolute;top:38px;left:0;width:240px;max-height:280px;overflow:auto;
+           background:var(--panel2);border:1px solid var(--border);border-radius:6px;z-index:20;display:none}
+  #symlist div{padding:7px 10px;cursor:pointer;border-bottom:1px solid var(--border)}
+  #symlist div:hover{background:var(--accent)}
+  main{padding:16px;display:grid;gap:16px;max-width:1500px;margin:0 auto}
+  .grid{display:grid;gap:16px}
+  .g2{grid-template-columns:340px 1fr}
+  @media(max-width:1000px){.g2{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:12px}
+  .verdict{text-align:center;padding:18px}
+  .verdict .act{font-size:30px;font-weight:700}
+  .verdict .prob{font-size:13px;color:var(--muted);margin-top:4px}
+  .pbar{height:12px;border-radius:6px;overflow:hidden;display:flex;margin:14px 0 6px}
+  .pbar .up{background:var(--green)} .pbar .dn{background:var(--red)}
+  .row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px}
+  .row:last-child{border:none}
+  .row .k{color:var(--muted)} .row .v{font-weight:600}
+  .pos{color:var(--green)} .neg{color:var(--red)} .neu{color:var(--amber)}
+  .narrative{font-size:14px;line-height:1.75;color:#cfd6e2}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--border);white-space:nowrap}
+  th{color:var(--muted);font-weight:500;text-align:right;position:sticky;top:0;background:var(--panel)}
+  th:first-child,td:first-child{text-align:left}
+  .tbl-wrap{max-height:420px;overflow:auto}
+  .badge{padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600}
+  .b-win{background:rgba(38,166,154,.18);color:var(--green)}
+  .b-loss{background:rgba(239,83,80,.18);color:var(--red)}
+  .b-target{background:rgba(38,166,154,.18);color:var(--green)}
+  .b-stop{background:rgba(239,83,80,.18);color:var(--red)}
+  .b-time{background:rgba(224,169,59,.18);color:var(--amber)}
+  .sig-chip{display:inline-flex;gap:6px;align-items:center;padding:4px 8px;margin:3px;border-radius:6px;
+            font-size:12px;background:var(--panel2);border:1px solid var(--border)}
+  .dot{width:8px;height:8px;border-radius:50%}
+  .muted{color:var(--muted)} .small{font-size:12px}
+  #loading{display:none;color:var(--amber);font-size:13px}
+  .err{color:var(--red);font-size:13px;white-space:pre-wrap}
+  .tabs{display:flex;gap:8px;margin-bottom:6px}
+  .tab{padding:6px 14px;border-radius:6px 6px 0 0;cursor:pointer;background:var(--panel2);color:var(--muted)}
+  .tab.on{background:var(--panel);color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Market <span>Analysis</span></h1>
+  <div class="controls">
+    <div id="symwrap">
+      <input id="symbol" placeholder="Symbol e.g. RELIANCE" value="RELIANCE" autocomplete="off">
+      <div id="symlist"></div>
+    </div>
+    <select id="asset">
+      <option value="EQ">Equity</option>
+      <option value="INDEX">Index</option>
+      <option value="FUTURES">Futures</option>
+      <option value="OPTIONS">Options</option>
+    </select>
+    <select id="timeframe">
+      <option value="daily">Daily</option>
+      <option value="minute">Minute</option>
+    </select>
+    <button id="run">Analyze</button>
+    <span id="loading">working…</span>
+  </div>
+  <div class="controls" style="margin-left:auto">
+    <span class="muted small">Entry</span>
+    <select id="entry" style="width:200px"></select>
+    <span class="muted small">SL</span><input id="atr" type="number" step="0.1" value="1.5"><span class="muted small">×ATR</span>
+    <span class="muted small">RR</span><input id="rr" type="number" step="0.5" value="2">
+    <button id="runtrades" class="sec">Backtest trades</button>
+  </div>
+</header>
+
+<main>
+  <div id="err" class="err"></div>
+
+  <div class="grid g2">
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <h2>Verdict</h2>
+        <div class="verdict">
+          <div class="act" id="v-act">—</div>
+          <div class="prob" id="v-prob"></div>
+        </div>
+        <div class="pbar"><div class="up" id="pb-up" style="width:50%"></div><div class="dn" id="pb-dn" style="width:50%"></div></div>
+        <div class="row"><span class="k">Confidence</span><span class="v" id="v-conf">—</span></div>
+        <div class="row"><span class="k">Last close</span><span class="v" id="v-close">—</span></div>
+        <div class="row"><span class="k">Suggested target</span><span class="v" id="v-tgt">—</span></div>
+        <div class="row"><span class="k">Suggested stop</span><span class="v" id="v-stop">—</span></div>
+      </div>
+      <div class="card">
+        <h2>Levels</h2>
+        <div class="row"><span class="k">Nearest resistance</span><span class="v neg" id="l-res">—</span></div>
+        <div class="row"><span class="k">Nearest support</span><span class="v pos" id="l-sup">—</span></div>
+        <div class="row"><span class="k">Upside targets</span><span class="v" id="l-up">—</span></div>
+        <div class="row"><span class="k">Downside targets</span><span class="v" id="l-dn">—</span></div>
+      </div>
+      <div class="card">
+        <h2>Confluence (active signals)</h2>
+        <div id="conf-bars"></div>
+        <div id="sig-chips" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <h2>What the analysis says</h2>
+        <div class="narrative" id="narrative">Run an analysis to see the read-out.</div>
+      </div>
+      <div class="card">
+        <h2>Price chart</h2>
+        <div id="chart" style="height:560px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" id="trades-card" style="display:none">
+    <div class="tabs">
+      <div class="tab on" data-tab="log">Trade log</div>
+      <div class="tab" data-tab="equity">Equity curve</div>
+    </div>
+    <div id="t-summary" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin:8px 0 14px"></div>
+    <div class="narrative small" id="t-narrative" style="margin-bottom:14px"></div>
+    <div id="tab-log">
+      <div class="tbl-wrap">
+        <table id="trades-tbl"><thead></thead><tbody></tbody></table>
+      </div>
+    </div>
+    <div id="tab-equity" style="display:none"><div id="equity-chart" style="height:340px"></div></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n,d=2)=> n==null?'—':Number(n).toLocaleString('en-IN',{maximumFractionDigits:d});
+let lastChart=null, lastTrades=null;
+
+// ── symbol autocomplete ──
+let symTimer;
+$('symbol').addEventListener('input', e=>{
+  clearTimeout(symTimer);
+  symTimer=setTimeout(async()=>{
+    const q=e.target.value, asset=$('asset').value, tf=$('timeframe').value;
+    const r=await fetch(`/api/symbols?q=${encodeURIComponent(q)}&asset=${asset}&timeframe=${tf}`);
+    const list=await r.json(); const box=$('symlist');
+    box.innerHTML=list.slice(0,40).map(s=>`<div>${s}</div>`).join('');
+    box.style.display=list.length?'block':'none';
+    box.querySelectorAll('div').forEach(d=>d.onclick=()=>{$('symbol').value=d.textContent;box.style.display='none';});
+  },180);
+});
+document.addEventListener('click',e=>{ if(!$('symwrap').contains(e.target)) $('symlist').style.display='none'; });
+
+// ── load entry signals ──
+(async()=>{
+  const r=await fetch('/api/entries'); const ents=await r.json();
+  $('entry').innerHTML=ents.map(e=>`<option value="${e.name}">${e.name}</option>`).join('');
+  $('entry').value='RSI oversold (<30)';
+})();
+
+// ── analyze ──
+async function analyze(){
+  $('err').textContent=''; $('loading').style.display='inline'; $('run').disabled=true;
+  try{
+    const body={symbol:$('symbol').value,asset:$('asset').value,timeframe:$('timeframe').value};
+    const r=await fetch('/api/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(d.error){throw new Error(d.error);}
+    renderAnalysis(d);
+  }catch(e){ $('err').textContent='Analyze failed: '+e.message; }
+  finally{ $('loading').style.display='none'; $('run').disabled=false; }
+}
+
+function renderAnalysis(d){
+  const v=d.verdict, cf=d.confluence, lv=d.levels;
+  const cls = v.action==='LONG'?'pos':v.action==='SHORT'?'neg':'neu';
+  $('v-act').className='act '+cls; $('v-act').textContent=v.action;
+  $('v-prob').textContent=`blended P(up) ${Math.round(v.prob_up*100)}%  ·  ${d.meta?'':''}${d.symbol} ${d.timeframe} · ${d.bars} bars`;
+  $('pb-up').style.width=(v.prob_up*100)+'%'; $('pb-dn').style.width=(v.prob_down*100)+'%';
+  $('v-conf').textContent=v.confidence;
+  $('v-close').textContent=fmt(d.last_close);
+  $('v-tgt').textContent=v.suggested_target?fmt(v.suggested_target):'—';
+  $('v-stop').textContent=v.suggested_stop?fmt(v.suggested_stop):'—';
+
+  $('l-res').textContent=lv.nearest_resistance?fmt(lv.nearest_resistance.price):'—';
+  $('l-sup').textContent=lv.nearest_support?fmt(lv.nearest_support.price):'—';
+  $('l-up').textContent=(lv.upside_targets||[]).map(x=>fmt(x)).join(' · ');
+  $('l-dn').textContent=(lv.downside_targets||[]).map(x=>fmt(x)).join(' · ');
+
+  // confluence bars
+  const tot=cf.voters_bullish+cf.voters_bearish||1;
+  $('conf-bars').innerHTML=`
+    <div class="row"><span class="k">P(up) empirical</span><span class="v ${cf.bias==='BULLISH'?'pos':cf.bias==='BEARISH'?'neg':'neu'}">${Math.round(cf.prob_up*100)}% ${cf.bias}</span></div>
+    <div class="row"><span class="k">Active signals</span><span class="v">${cf.active_total}</span></div>
+    <div class="row"><span class="k">Bullish evidence</span><span class="v pos">${cf.voters_bullish}</span></div>
+    <div class="row"><span class="k">Bearish evidence</span><span class="v neg">${cf.voters_bearish}</span></div>`;
+
+  // signal chips (active)
+  const chips=(d.signals||[]).filter(s=>s.active).map(s=>{
+    const c=s.direction==='bull'?'var(--green)':'var(--red)';
+    return `<span class="sig-chip"><span class="dot" style="background:${c}"></span>${s.name} <span class="muted">${s.hit_rate??'–'}%·n${s.events}</span></span>`;
+  }).join('');
+  $('sig-chips').innerHTML=chips||'<span class="muted small">no active signals</span>';
+
+  $('narrative').textContent=d.narrative;
+  lastChart=d.chart; drawChart(d.chart,d);
+}
+
+// ── price chart ──
+function drawChart(c, d, trades){
+  const t1={x:c.dates,open:c.open,high:c.high,low:c.low,close:c.close,type:'candlestick',name:'price',
+            increasing:{line:{color:'#26a69a'}},decreasing:{line:{color:'#ef5350'}},xaxis:'x',yaxis:'y'};
+  const ema=(k,col)=>({x:c.dates,y:c[k],type:'scatter',mode:'lines',name:k.toUpperCase(),line:{width:1,color:col},xaxis:'x',yaxis:'y'});
+  const bbU={x:c.dates,y:c.bb_up,type:'scatter',mode:'lines',name:'BB',line:{width:.6,color:'#555'},showlegend:false,xaxis:'x',yaxis:'y'};
+  const bbL={x:c.dates,y:c.bb_low,type:'scatter',mode:'lines',line:{width:.6,color:'#555'},fill:'tonexty',fillcolor:'rgba(120,120,120,.06)',showlegend:false,xaxis:'x',yaxis:'y'};
+  const bull={x:c.bull_signals.map(s=>s.date),y:c.bull_signals.map(s=>s.price),text:c.bull_signals.map(s=>s.name),
+              mode:'markers',type:'scatter',name:'bull confluence',hoverinfo:'text+x',
+              marker:{symbol:'triangle-up',color:'#26a69a',size:c.bull_signals.map(s=>7+(s.count||0))},xaxis:'x',yaxis:'y'};
+  const bear={x:c.bear_signals.map(s=>s.date),y:c.bear_signals.map(s=>s.price),text:c.bear_signals.map(s=>s.name),
+              mode:'markers',type:'scatter',name:'bear confluence',hoverinfo:'text+x',
+              marker:{symbol:'triangle-down',color:'#ef5350',size:c.bear_signals.map(s=>7+(s.count||0))},xaxis:'x',yaxis:'y'};
+  const vol={x:c.dates,y:c.volume,type:'bar',name:'vol',marker:{color:c.close.map((v,i)=>v>=c.open[i]?'#26a69a':'#ef5350')},xaxis:'x',yaxis:'y2'};
+  const rsi={x:c.dates,y:c.rsi,type:'scatter',mode:'lines',name:'RSI',line:{color:'#7e7af6',width:1},xaxis:'x',yaxis:'y3'};
+  const traces=[t1,ema('ema20','#4f8cff'),ema('ema50','#e0a93b'),ema('ema200','#b06ad6'),bbU,bbL,bull,bear,vol,rsi];
+
+  // S/D level lines + trade markers
+  const shapes=[]; const anns=[];
+  const addLine=(y,col)=>shapes.push({type:'line',xref:'paper',x0:0,x1:1,y0:y,y1:y,yref:'y',line:{color:col,width:1,dash:'dot'}});
+  if(d){ (d.levels.zones?.supports||[]).slice(0,4).forEach(s=>addLine(s.price,'rgba(38,166,154,.45)'));
+         (d.levels.zones?.resistances||[]).slice(0,4).forEach(s=>addLine(s.price,'rgba(239,83,80,.45)')); }
+  if(trades&&trades.length){
+    trades.forEach(t=>{
+      anns.push({x:t.entry_date,y:t.entry,xref:'x',yref:'y',text:'▲',showarrow:false,font:{color:'#4f8cff',size:13}});
+      anns.push({x:t.exit_date,y:t.exit,xref:'x',yref:'y',text:'✕',showarrow:false,
+                 font:{color:t.result==='WIN'?'#26a69a':'#ef5350',size:12}});
+    });
+  }
+
+  const layout={
+    paper_bgcolor:'#171a21',plot_bgcolor:'#171a21',font:{color:'#9aa3b2',size:11},
+    margin:{l:50,r:20,t:10,b:20},showlegend:true,legend:{orientation:'h',y:1.04,font:{size:10}},
+    xaxis:{domain:[0,1],rangeslider:{visible:false},gridcolor:'#23272f',anchor:'y3'},
+    yaxis:{domain:[0.42,1],gridcolor:'#23272f',title:''},
+    yaxis2:{domain:[0.26,0.40],gridcolor:'#23272f',title:'vol'},
+    yaxis3:{domain:[0,0.24],gridcolor:'#23272f',title:'RSI',range:[0,100]},
+    shapes,annotations:anns
+  };
+  Plotly.react('chart',traces,layout,{responsive:true,displayModeBar:false});
+}
+
+// ── trades ──
+async function backtest(){
+  $('err').textContent=''; $('loading').style.display='inline'; $('runtrades').disabled=true;
+  try{
+    const body={symbol:$('symbol').value,asset:$('asset').value,timeframe:$('timeframe').value,
+                entry:$('entry').value,rr:parseFloat($('rr').value),atr:parseFloat($('atr').value)};
+    const r=await fetch('/api/trades',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(d.error){throw new Error(d.error);}
+    renderTrades(d);
+  }catch(e){ $('err').textContent='Backtest failed: '+e.message; }
+  finally{ $('loading').style.display='none'; $('runtrades').disabled=false; }
+}
+
+function renderTrades(d){
+  lastTrades=d; $('trades-card').style.display='block';
+  const s=d.summary;
+  const edgeCls=s.edge&&s.edge.startsWith('POSITIVE')?'pos':s.edge&&s.edge.startsWith('NEGATIVE')?'neg':'neu';
+  const card=(label,val,cls='')=>`<div style="background:var(--panel2);border-radius:8px;padding:10px 12px">
+      <div class="muted small">${label}</div><div style="font-size:20px;font-weight:700" class="${cls}">${val}</div></div>`;
+  $('t-summary').innerHTML=[
+    card('Trades',s.n_trades),
+    card('Win rate',s.win_rate+'%'),
+    card('Expectancy',s.expectancy_pct+'%', s.expectancy_pct>0?'pos':'neg'),
+    card('Profit factor',s.profit_factor, s.profit_factor>1?'pos':'neg'),
+    card('Total return',s.total_return_pct+'%', s.total_return_pct>0?'pos':'neg'),
+    card('Max DD',s.max_drawdown_pct+'%','neg'),
+    card('Avg R',s.avg_R),
+    card('Edge',s.edge?s.edge.split(' ')[0]:'—',edgeCls),
+  ].join('');
+  $('t-narrative').textContent=d.narrative;
+
+  const cols=['entry_date','exit_date','dir','signal','entry','stop','target','exit','exit_reason','bars','pnl_pct','R','result'];
+  const head=['Entry','Exit','Dir','Signal','Entry','Stop','Target','Exit','Why','Bars','P&L %','R','Result'];
+  $('trades-tbl').querySelector('thead').innerHTML='<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>';
+  $('trades-tbl').querySelector('tbody').innerHTML=d.trades.slice().reverse().map(t=>{
+    const pc=t.pnl_pct>0?'pos':'neg';
+    const wb=t.result==='WIN'?'b-win':'b-loss';
+    const rb={TARGET:'b-target',STOP:'b-stop',TIME:'b-time'}[t.exit_reason]||'';
+    return `<tr>
+      <td>${t.entry_date}</td><td>${t.exit_date}</td><td>${t.dir}</td><td class="small muted">${t.signal}</td>
+      <td>${fmt(t.entry)}</td><td>${fmt(t.stop)}</td><td>${fmt(t.target)}</td><td>${fmt(t.exit)}</td>
+      <td><span class="badge ${rb}">${t.exit_reason}</span></td><td>${t.bars}</td>
+      <td class="${pc}">${t.pnl_pct}</td><td class="${pc}">${t.R}</td>
+      <td><span class="badge ${wb}">${t.result}</span></td></tr>`;
+  }).join('');
+
+  // overlay trades on price chart
+  if(lastChart) drawChart(lastChart, lastAnalysisData, d.trades);
+  drawEquity(d);
+}
+
+function drawEquity(d){
+  if(!d.equity.length) return;
+  const tr={x:d.equity_dates,y:d.equity,type:'scatter',mode:'lines',line:{color:'#7e7af6',width:2},name:'equity'};
+  const base={x:d.equity_dates,y:d.equity_dates.map(()=>1),type:'scatter',mode:'lines',line:{color:'#555',width:1,dash:'dot'},showlegend:false};
+  Plotly.react('equity-chart',[tr,base],{paper_bgcolor:'#171a21',plot_bgcolor:'#171a21',font:{color:'#9aa3b2',size:11},
+    margin:{l:50,r:20,t:10,b:30},yaxis:{title:'equity ×',gridcolor:'#23272f'},xaxis:{gridcolor:'#23272f'}},
+    {responsive:true,displayModeBar:false});
+}
+
+// tabs
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); t.classList.add('on');
+  const on=t.dataset.tab;
+  $('tab-log').style.display=on==='log'?'block':'none';
+  $('tab-equity').style.display=on==='equity'?'block':'none';
+  if(on==='equity'&&lastTrades) drawEquity(lastTrades);
+});
+
+let lastAnalysisData=null;
+const _ra=renderAnalysis; renderAnalysis=d=>{lastAnalysisData=d;_ra(d);};
+
+$('run').onclick=analyze;
+$('runtrades').onclick=backtest;
+$('symbol').addEventListener('keydown',e=>{if(e.key==='Enter'){$('symlist').style.display='none';analyze();}});
+analyze();
+</script>
+</body>
+</html>
