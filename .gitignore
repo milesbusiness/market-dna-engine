@@ -38,6 +38,9 @@ watchdog_*.vbs
 run_watchdog_hidden.vbs
 tradestore_dashboard.py
 market_db.py
+market_db_CHANGES.md
+BACKTEST_SESSION_SUMMARY.md
+BACKTEST_CODE_CONSOLIDATION_STATUS.md
 backtest_example.py
 coverage_report.py
 dbg*.py
@@ -58,6 +61,7 @@ nifty_strategy_v2.py
 # Private session notes and career docs
 SESSION_CONTEXT.md
 SESSION_NEXT.md
+SESSION_HANDOFF_NEXT.md
 DATA_STORE_SESSION_NOTES.md
 PORTFOLIO_PLAN.md
 AUDIT_REPORT.md
