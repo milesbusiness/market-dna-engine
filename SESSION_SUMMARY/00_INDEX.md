@@ -12,6 +12,10 @@ can work on them separately.
 | 3 | Market analysis suite (57 signals) | `03_MARKET_ANALYSIS_SUITE.md` | Built + tested; honest verdict: weak edge on single stocks |
 | 4 | Market internals / intelligence engine | `04_MARKET_INTERNALS_ENGINE.md` | Built + validated ✅; real edges found |
 | 5 | Trading-app package for Cursor | `05_TRADING_APP_PACKAGE.md` | Package assembled ✅, ready to hand off |
+| 6 | PredictionModel status | `06_PREDICTIONMODEL_STATUS.md` | Dormant since 07-28; 2-part mini-stream, not orphaned as previously thought; relationship to Topic 3/4 unresolved |
+| 7 | TradePlatform integration | `07_TRADEPLATFORM_INTEGRATION.md` | **TradePlatform is the current live app** (not TradingTerminal); Hilega Milega strategy live as a real ScanRule; 3 production bugs found+fixed 08-17 |
+| 8 | Open data gaps | `08_OPEN_DATA_GAPS.md` | ICICI options backfill needs a token; MIDCPNIFTY futures + weekly-options-historical + CDS-options have no fetch code yet |
+| 9 | Deferred TradeStore cleanup | `09_DEFERRED_CLEANUP.md` | Wrong-symbol-folders + `E:\HistoricalData` audit — untouched since 07-14 |
 
 ## The one-line story of the session
 Started with broker data plumbing → standardised everything into one master schema →
