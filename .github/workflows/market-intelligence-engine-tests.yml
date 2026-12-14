@@ -1,0 +1,25 @@
+name: market_intelligence_engine Tests
+
+on:
+  push:
+    branches: [main, master]
+    paths: ["market_intelligence_engine/**"]
+  pull_request:
+    paths: ["market_intelligence_engine/**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: market_intelligence_engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pandas
+      # output/*.csv doesn't exist in CI (it's generated locally against
+      # TradeStore, which CI has no access to) — the schema-regression tests
+      # skip themselves when it's absent; only the pure-logic tests run here.
+      - run: pytest test_generate_ml_research_report.py -v

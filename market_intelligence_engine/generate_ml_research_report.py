@@ -28,12 +28,6 @@ def read_rows_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-gapfill = read_kv_csv(OUT / "gapfill_model_results.csv")
-sweep = read_kv_csv(OUT / "sweep_reversal_model_results.csv")
-spread = read_kv_csv(OUT / "spread_reversion_model_results.csv")
-fade = read_rows_csv(OUT / "gapfill_fade_strategy_summary.csv")
-fade_confirmed = read_rows_csv(OUT / "gapfill_fade_confirmed_entry_summary.csv")
-
 CSS = """
 body{background:#0b0e14;color:#e6e8ee;font-family:-apple-system,Segoe UI,Arial,sans-serif;max-width:980px;margin:0 auto;padding:40px 24px}
 h1{color:#f0a500;font-size:28px;margin-bottom:4px}
@@ -53,7 +47,12 @@ th{color:#8b93a7;font-weight:500;text-transform:uppercase;font-size:11px}
 .verdict.rejected{background:#2a1414;color:#ff5c5c}
 """
 
-html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
+
+def build_html(gapfill: dict, sweep: dict, spread: dict, fade: list[dict], fade_confirmed: list[dict]) -> str:
+    """Pure function: given the five already-read CSV dicts, returns the
+    complete report HTML. No file I/O — kept separate from main() so it can
+    be unit-tested without touching the filesystem."""
+    html = f"""<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>ML Probability Models — Research Report</title><style>{CSS}</style></head><body>
 
 <h1>ML Probability Models — Gap-Fill, Sweep-Reversal, Spread-Reversion</h1>
@@ -102,17 +101,17 @@ confirmed real but smaller than originally claimed; see project README for the f
 <table><tr><th>Variant</th><th>Trades</th><th>Net pts</th><th>Net pts/trade</th><th>Win rate</th><th>Max DD</th><th>t-stat</th></tr>
 """
 
-for row in fade + fade_confirmed:
-    html += (
-        f"<tr><td>{row['label']}</td><td>{row['n_trades']}</td>"
-        f"<td class='neg'>{float(row['net_pts']):,.0f}</td>"
-        f"<td class='neg'>{float(row['net_pts_per_trade']):.2f}</td>"
-        f"<td>{row['win_rate_pct']}%</td>"
-        f"<td class='neg'>{float(row['max_dd_pts']):,.0f}</td>"
-        f"<td>{row['t_stat_daily_net']}</td></tr>\n"
-    )
+    for row in fade + fade_confirmed:
+        html += (
+            f"<tr><td>{row['label']}</td><td>{row['n_trades']}</td>"
+            f"<td class='neg'>{float(row['net_pts']):,.0f}</td>"
+            f"<td class='neg'>{float(row['net_pts_per_trade']):.2f}</td>"
+            f"<td>{row['win_rate_pct']}%</td>"
+            f"<td class='neg'>{float(row['max_dd_pts']):,.0f}</td>"
+            f"<td>{row['t_stat_daily_net']}</td></tr>\n"
+        )
 
-html += """</table>
+    html += """</table>
 <div class="caveat">
 Entering right at the open is a structurally hard edge to beat (maximum adverse selection at the worst possible
 moment). The model-probability filter cuts losses by roughly 75% vs. blind fading, confirming the gap-fill model
@@ -126,7 +125,32 @@ fills and keeps only the harder trades. A smarter entry/sizing scheme is the ope
 are in that project; this page surfaces only the headline, already-verified numbers.</p>
 
 </body></html>"""
+    return html
 
-out_path = DEST / "ML_Probability_Models_Report.html"
-out_path.write_text(html, encoding="utf-8")
-print(f"Written: {out_path}")
+
+def main() -> None:
+    gapfill = read_kv_csv(OUT / "gapfill_model_results.csv")
+    sweep = read_kv_csv(OUT / "sweep_reversal_model_results.csv")
+    spread = read_kv_csv(OUT / "spread_reversion_model_results.csv")
+    fade = read_rows_csv(OUT / "gapfill_fade_strategy_summary.csv")
+    fade_confirmed = read_rows_csv(OUT / "gapfill_fade_confirmed_entry_summary.csv")
+
+    html = build_html(gapfill, sweep, spread, fade, fade_confirmed)
+
+    out_path = DEST / "ML_Probability_Models_Report.html"
+    out_path.write_text(html, encoding="utf-8")
+    print(f"Written: {out_path}")
+
+    # research.py's /research endpoint reads verdict.txt from this folder
+    # directly — writing it here means a future rerun of this script never
+    # needs a matching edit to research.py's VERDICTS dict.
+    verdict_path = DEST / "verdict.txt"
+    verdict_path.write_text(
+        "research — probability models validated, trade construction rejected",
+        encoding="utf-8",
+    )
+    print(f"Written: {verdict_path}")
+
+
+if __name__ == "__main__":
+    main()

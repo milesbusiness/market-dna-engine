@@ -171,3 +171,11 @@ class TestRealOutputFilesMatchExpectedSchema:
         content = out_file.read_text(encoding="utf-8")
         assert "<!DOCTYPE html>" in content
         assert "REJECTED" in content
+
+        # verdict.txt must be written alongside the report, not left for a
+        # manual edit to research.py's VERDICTS dict.
+        verdict_file = fake_dest / "verdict.txt"
+        assert verdict_file.exists()
+        verdict_text = verdict_file.read_text(encoding="utf-8")
+        assert "validated" in verdict_text
+        assert "rejected" in verdict_text
