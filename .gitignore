@@ -70,14 +70,17 @@ TRADESTORE_ARCHITECTURE.md
 TRADESTORE_DATA_MODEL.md
 HISTORICAL_DATA_PIPELINE.md
 
-# Raw data folders
-BrokerHistoricalData/
-DailyHistoricalData/
-HistoricalData/
-Data/
-FromURL/
-Old/
-Others/
+# Raw data folders (anchored to repo root — an unanchored pattern here
+# previously matched any same-named folder anywhere, e.g. "Data/" silently
+# swallowed backtest-research-site/lib/data/, same bug class as the
+# earlier /App/ fix)
+/BrokerHistoricalData/
+/DailyHistoricalData/
+/HistoricalData/
+/Data/
+/FromURL/
+/Old/
+/Others/
 PaperTrade/
 /App/
 Brokers/
