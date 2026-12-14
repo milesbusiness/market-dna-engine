@@ -5,8 +5,10 @@ import { Footer } from "@/components/Footer";
 
 // Billing has moved to TradePlatform (its own, already-working Razorpay
 // subscription system — see backend/app/api/v1/endpoints/subscriptions.py).
-// This site no longer runs its own billing; SubscribeButton/razorpay-webhook
-// routes are kept only for reference and are not wired to any live account.
+// This site's own billing routes (SubscribeButton, razorpay-webhook,
+// api/subscribe) were deleted outright, not just disabled, once this
+// page stopped referencing them — dead code that's "kept for reference"
+// just confuses the next person who finds it.
 const TRADEPLATFORM_PRICING_URL =
   process.env.NEXT_PUBLIC_TRADEPLATFORM_URL ?? "http://localhost:5173";
 

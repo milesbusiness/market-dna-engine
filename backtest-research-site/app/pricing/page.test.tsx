@@ -23,7 +23,8 @@ describe('PricingPage', () => {
 
   it('defaults the TradePlatform URL to localhost:5173 when the env var is unset', async () => {
     vi.stubEnv('NEXT_PUBLIC_TRADEPLATFORM_URL', undefined)
-    const { default: FreshPricingPage } = await import('./page?no-env-case')
+    vi.resetModules()
+    const { default: FreshPricingPage } = await import('./page')
     render(<FreshPricingPage />)
     const link = screen.getByText(/Subscribe on TradePlatform/i).closest('a')
     expect(link).toHaveAttribute('href', 'http://localhost:5173/pricing')
@@ -31,7 +32,8 @@ describe('PricingPage', () => {
 
   it('respects NEXT_PUBLIC_TRADEPLATFORM_URL when set', async () => {
     vi.stubEnv('NEXT_PUBLIC_TRADEPLATFORM_URL', 'https://app.example.com')
-    const { default: FreshPricingPage } = await import('./page?custom-env-case')
+    vi.resetModules()
+    const { default: FreshPricingPage } = await import('./page')
     render(<FreshPricingPage />)
     const link = screen.getByText(/Subscribe on TradePlatform/i).closest('a')
     expect(link).toHaveAttribute('href', 'https://app.example.com/pricing')
