@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     "Rigorous, walk-forward-tested backtest research on NIFTY, BANKNIFTY and more — including every strategy that didn't work, and why. Educational analytics, not investment advice.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
